@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>监控考核抽签工具v5.1</title>
+    <style>
+        body { font-family: -apple-system, sans-serif; background-color: #f2f3f5; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { background: white; padding: 15px 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); width: 100%; max-width: 450px; box-sizing: border-box; }
+        
+        h3 { text-align: center; color: #2c3e50; margin: 5px 0 15px 0; font-size: 20px; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+
+        /* 责任部门区域 */
+        .dept-section { text-align: center; margin-bottom: 10px; background: #f9fbfd; padding: 8px; border-radius: 8px; border: 1px dashed #d6eaf8; }
+        .dept-title { font-size: 11px; color: #7f8c8d; font-weight: bold; margin-bottom: 5px; display: block; }
+        .dept-display { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .dept-tag { background: #fff; color: #2980b9; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; border: 1px solid #a9cce3; }
+
+        /* 设置区域 */
+        .settings-box { background: #f8f9fa; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; border: 1px solid #eee; }
+        .date-row { display: flex; gap: 10px; justify-content: space-between; align-items: center; }
+        .input-group { flex: 1; display: flex; flex-direction: column; }
+        .input-group label { font-size: 11px; color: #888; margin-bottom: 4px; font-weight: bold; }
+        input[type="date"] { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 13px; background: white; }
+
+        /* 日历区域 */
+        .calendar-wrapper { margin-bottom: 10px; }
+        .month-block { margin-bottom: 8px; }
+        .month-title { font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px; padding-left: 2px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .weekday-head { text-align: center; font-size: 10px; color: #bbb; }
+        .day { height: 28px; display: flex; align-items: center; justify-content: center; font-size: 12px; border-radius: 3px; cursor: default; background: #fff; color: #eee; }
+        .day.active { background: #d4efdf; color: #145a32; font-weight: bold; cursor: pointer; border: 1px solid #a9dfbf; }
+        .day.excluded { background: #f4f4f4; color: #bbb; text-decoration: line-through; border: 1px solid #eee; cursor: pointer; }
+
+        .btn-go { width: 100%; padding: 12px; background: linear-gradient(135deg, #3498db, #2980b9); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 3px 6px rgba(52, 152, 219, 0.2); }
+        .btn-go:active { transform: scale(0.98); }
+
+        /* 结果弹窗 */
+        .modal-mask { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 99; backdrop-filter: blur(2px); }
+        .modal-body { background: white; width: 90%; max-width: 360px; max-height: 85vh; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        
+        .modal-header { padding: 15px; background: #f8f9fa; border-bottom: 1px solid #eee; text-align: center; flex-shrink: 0; }
+        .header-main { display: flex; justify-content: space-around; align-items: center; }
+        .res-item-big { display: flex; flex-direction: column; align-items: center; }
+        .res-label { font-size: 10px; color: #95a5a6; text-transform: uppercase; margin-bottom: 2px; }
+        .res-val { font-size: 18px; font-weight: 800; color: #2c3e50; }
+        .res-val.dept { color: #e67e22; }
+
+        .modal-content { padding: 0; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+        .list-group { padding: 15px; }
+        .list-title { font-size: 14px; font-weight: bold; color: #2c3e50; margin-bottom: 8px; display: flex; align-items: center; }
+        .list-title.red { color: #e74c3c; }
+        .list-title.blue { color: #3498db; margin-top: 15px; }
+        .check-item { font-size: 12px; margin-bottom: 6px; line-height: 1.4; padding: 6px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #ddd; }
+        .check-item.must { border-left-color: #e74c3c; background: #fdf2f2; }
+        .check-item.random { border-left-color: #3498db; background: #f0f7fb; }
+        .item-code { font-weight: bold; margin-right: 5px; color: #555; }
+
+        .modal-footer { padding: 10px; border-top: 1px solid #eee; text-align: center; background: white; flex-shrink: 0; }
+        .btn-close { padding: 10px 40px; background: #f1f2f6; border: none; border-radius: 20px; color: #7f8c8d; font-weight: bold; cursor: pointer; width: 80%; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3>🎯 监控考核综合抽签</h3>
+
+    <div class="dept-section">
+        <span class="dept-title">▼ 责任部门范围 ▼</span>
+        <div class="dept-display">
+            <span class="dept-tag">生产部</span>
+            <span class="dept-tag">品质部</span>
+            <span class="dept-tag">安环部</span>
+        </div>
+    </div>
+
+    <div class="settings-box">
+        <div class="date-row">
+            <div class="input-group">
+                <label>上次抽查日 (开始)</label>
+                <input type="date" id="d-start" onchange="render()">
+            </div>
+            <div class="input-group">
+                <label>本次开展日 (今天)</label>
+                <input type="date" id="d-end" onchange="render()">
+            </div>
+        </div>
+    </div>
+
+    <div id="cal-box" class="calendar-wrapper"></div>
+
+    <button class="btn-go" onclick="draw()">🎲 生成：时间 + 部门 + 检查表</button>
+</div>
+
+<div id="modal" class="modal-mask">
+    <div class="modal-body">
+        <div class="modal-header">
+            <div class="header-main">
+                <div class="res-item-big">
+                    <span class="res-label">Target Date</span>
+                    <span class="res-val" id="r-date">--</span>
+                </div>
+                <div class="res-item-big">
+                    <span class="res-label">Dept</span>
+                    <span class="res-val dept" id="r-dept">--</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="modal-content">
+            <div class="list-group" id="check-list-container">
+                </div>
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn-close" onclick="document.getElementById('modal').style.display='none'">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 1. 基础配置 ---
+    const DEPTS = ['生产部', '品质部', '安环部'];
+    
+    // --- 2. 考核细则数据库 ---
+    // 必查项：02-01, 02-05, 03-01, 03-02, 04-02, 04-04, 06-01
+    const MANDATORY_CODES = ['02-01', '02-05', '03-01', '03-02', '04-02', '04-04', '06-01'];
+
+    const CHECK_ITEMS = {
+        '02': {
+            title: '安全考核 (二)',
+            items: [
+                { id: '02-01', text: '未按规定着装/戴防护用品(安全帽等)' },
+                { id: '02-02', text: '用车间设备烘干/风干私人物品' },
+                { id: '02-03', text: '违反操作规程，未及时发现隐患' },
+                { id: '02-04', text: '隐瞒事故/不如实交接班' },
+                { id: '02-05', text: '上下班骑行未佩戴头盔/反光背心' },
+                { id: '02-06', text: '物料遮挡消防箱及配电箱' }
+            ]
+        },
+        '03': {
+            title: '环保考核 (三)',
+            items: [
+                { id: '03-01', text: '禁烟区吸烟/持有火源' },
+                { id: '03-02', text: '吸烟点超时/超员/现场不洁' },
+                { id: '03-03', text: '原料袋未捆扎/固废未定点摆放' },
+                { id: '03-04', text: '吸尘器未及时清理归位' },
+                { id: '03-05', text: '长明灯/长流水/未关风扇(浪费能源)' }
+            ]
+        },
+        '04': {
+            title: '生产考核 (四)',
+            items: [
+                { id: '04-01', text: '交接班不完整/未全员到岗' },
+                { id: '04-02', text: '上班刷视频/打游戏(手机未存)' },
+                { id: '04-03', text: '未巡回检查/操作平台离人' },
+                { id: '04-04', text: '做与生产无关的事' },
+                { id: '04-05', text: '操作记录不规范/先做后补' },
+                { id: '04-06', text: '带零食进车间' },
+                { id: '04-07', text: '原料/成品堆垛乱放' },
+                { id: '04-08', text: '包材工具未归位' },
+                { id: '04-09', text: '现场工具随意乱放' }
+            ]
+        },
+        '05': {
+            title: '卫生考核 (五)',
+            items: [
+                { id: '05-01', text: '包干区/地面/设备未清扫' },
+                { id: '05-02', text: '更衣室/洗漱室物品乱放' },
+                { id: '05-03', text: '包装班更衣室值周不力' }
+            ]
+        },
+        '06': {
+            title: '考勤考核 (六)',
+            items: [
+                { id: '06-01', text: '迟到/早退' },
+                { id: '06-02', text: '上班期间喝酒' },
+                { id: '06-03', text: '酒后上班' },
+                // 06-04(旷工) 和 06-05(请假) 已移除，不适合监控抽查
+                { id: '06-06', text: '夜班休息玩手机超时(>2h)' },
+                { id: '06-07', text: '违规在更衣室休息/带手机午休' }
+            ]
+        }
+    };
+
+    // --- 3. 初始化逻辑 ---
+    const today = new Date();
+    document.getElementById('d-end').valueAsDate = today;
+    const lastWeek = new Date(today);
+    lastWeek.setDate(today.getDate() - 7);
+    document.getElementById('d-start').valueAsDate = lastWeek;
+
+    window.onload = render;
+
+    function render() {
+        const sVal = document.getElementById('d-start').value;
+        const eVal = document.getElementById('d-end').value;
+        const box = document.getElementById('cal-box');
+        box.innerHTML = '';
+
+        if(!sVal || !eVal) return;
+        let start = new Date(sVal);
+        let action = new Date(eVal);
+        let end = new Date(action); 
+        end.setDate(action.getDate() - 1); 
+
+        if(start > end) {
+            box.innerHTML = '<div style="text-align:center;color:#e74c3c;font-size:12px;padding:20px;">错误：开始日期必须早于今天</div>';
+            return;
+        }
+
+        start.setHours(0,0,0,0);
+        end.setHours(0,0,0,0);
+
+        let curr = new Date(start.getFullYear(), start.getMonth(), 1);
+        let final = new Date(end.getFullYear(), end.getMonth(), 1);
+
+        while(curr <= final) {
+            renderMonth(curr, start, end, box);
+            curr.setMonth(curr.getMonth()+1);
+        }
+    }
+
+    function renderMonth(monthDate, rangeStart, rangeEnd, container) {
+        const y = monthDate.getFullYear();
+        const m = monthDate.getMonth();
+        const blk = document.createElement('div');
+        blk.className = 'month-block';
+        const title = document.createElement('div');
+        title.className = 'month-title';
+        title.innerText = `${y}年${m+1}月`;
+        blk.appendChild(title);
+        const grid = document.createElement('div');
+        grid.className = 'calendar-grid';
+
+        ['日','一','二','三','四','五','六'].forEach(w=>{
+            const d = document.createElement('div');
+            d.className = 'weekday-head';
+            d.innerText = w;
+            grid.appendChild(d);
+        });
+
+        const firstDay = new Date(y, m, 1).getDay();
+        for(let i=0; i<firstDay; i++) grid.appendChild(document.createElement('div'));
+        const days = new Date(y, m+1, 0).getDate();
+        for(let i=1; i<=days; i++) {
+            const dObj = new Date(y, m, i);
+            const cell = document.createElement('div');
+            cell.className = 'day';
+            cell.innerText = i;
+            cell.dataset.date = fmt(dObj);
+            if(dObj >= rangeStart && dObj <= rangeEnd) {
+                cell.classList.add('active');
+                cell.onclick = function(){ toggle(this) };
+            }
+            grid.appendChild(cell);
+        }
+        blk.appendChild(grid);
+        container.appendChild(blk);
+    }
+
+    function toggle(el) {
+        if(el.classList.contains('active')) {
+            el.classList.remove('active');
+            el.classList.add('excluded');
+        } else {
+            el.classList.remove('excluded');
+            el.classList.add('active');
+        }
+    }
+
+    function draw() {
+        const active = document.querySelectorAll('.day.active');
+        if(active.length === 0) { alert('请检查日期范围'); return; }
+        
+        // 1. 抽日期
+        const rDate = active[Math.floor(Math.random()*active.length)].dataset.date;
+        document.getElementById('r-date').innerText = rDate;
+
+        // 2. 抽部门
+        const rDept = DEPTS[Math.floor(Math.random()*DEPTS.length)];
+        document.getElementById('r-dept').innerText = rDept;
+
+        // 3. 生成检查表 (核心逻辑)
+        generateCheckList();
+
+        document.getElementById('modal').style.display = 'flex';
+    }
+
+    function generateCheckList() {
+        const container = document.getElementById('check-list-container');
+        container.innerHTML = '';
+
+        // --- A. 必查项 (Mandatory) ---
+        const mandatoryTitle = document.createElement('div');
+        mandatoryTitle.className = 'list-title red';
+        mandatoryTitle.innerHTML = '🔥 必查项 (固定)';
+        container.appendChild(mandatoryTitle);
+
+        MANDATORY_CODES.forEach(code => {
+            const cat = code.split('-')[0];
+            const item = CHECK_ITEMS[cat].items.find(i => i.id === code);
+            if(item) {
+                container.appendChild(createItemNode(item, 'must'));
+            }
+        });
+
+        // --- B. 随机项 (Random) ---
+        const randomTitle = document.createElement('div');
+        randomTitle.className = 'list-title blue';
+        randomTitle.innerHTML = '🎲 随机抽查项 (每类至少1项)';
+        container.appendChild(randomTitle);
+
+        // 遍历所有大类 (02-06)
+        Object.keys(CHECK_ITEMS).forEach(catKey => {
+            const category = CHECK_ITEMS[catKey];
+            // 找出该大类下，未包含在必查项里的所有子项
+            const availableItems = category.items.filter(item => !MANDATORY_CODES.includes(item.id));
+            
+            if (availableItems.length > 0) {
+                // 随机抽1个
+                const randIndex = Math.floor(Math.random() * availableItems.length);
+                const selectedItem = availableItems[randIndex];
+                container.appendChild(createItemNode(selectedItem, 'random'));
+            }
+        });
+    }
+
+    function createItemNode(item, type) {
+        const div = document.createElement('div');
+        div.className = `check-item ${type}`;
+        div.innerHTML = `<span class="item-code">${item.id}</span> ${item.text}`;
+        return div;
+    }
+
+    function fmt(d) {
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+</script>
+</body>
+</html>
